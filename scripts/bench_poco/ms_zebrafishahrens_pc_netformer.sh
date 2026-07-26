@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "${REPO_ROOT}"
+
+PYTHON_BIN="${PYTHON_BIN:-}"
+if [[ -z "${PYTHON_BIN}" ]]; then
+  if command -v python >/dev/null 2>&1; then
+    PYTHON_BIN="$(command -v python)"
+  elif command -v python3 >/dev/null 2>&1; then
+    PYTHON_BIN="$(command -v python3)"
+  else
+    echo "Error: python not found in PATH. Activate env or set PYTHON_BIN."
+    exit 1
+  fi
+fi
+
+MODEL="${MODEL:-NETFORMER}"
+DATASET="${DATASET:-zebrafishahrens_pc}"
+BATCH_SIZE="${BATCH_SIZE:-64}"
+LR="${LR:-3e-4}"
+NUM_EP="${NUM_EP:-100000}"
+LOSS_FN="${LOSS_FN:-MSELoss}"
+PATCH_LENGTH="${PATCH_LENGTH:-1000}"
+MAX_BATCH="${MAX_BATCH:-5000}"
+EVAL_EVERY="${EVAL_EVERY:-100}"
+SETTING="${SETTING:-64_16}"
+D_MODEL="${D_MODEL:-256}"
+
+if [[ "${SETTING}" == "96_48" ]]; then
+  SEQ_LEN=96
+  PRED_LEN=48
+else
+  SEQ_LEN=64
+  PRED_LEN=16
+fi
+
+OUTPUT_ROOT="${OUTPUT_ROOT:-${REPO_ROOT}/temp/scryer_fm_runs/benchmark}"
+SAVE_PATH="${SAVE_PATH:-${OUTPUT_ROOT}/${MODEL}/${DATASET}/${DATASET}_$(date +%Y%m%d_%H%M%S)}"
+mkdir -p "$(dirname "${SAVE_PATH}")"
+
+exec "${PYTHON_BIN}" -m src.configs.cli_scryer train \
+  --run_group benchmark \
+  --model_type "${MODEL}" \
+  --dataset "${DATASET}" \
+  --seq_length "${SEQ_LEN}" \
+  --pred_length "${PRED_LEN}" \
+  --batch_size "${BATCH_SIZE}" \
+  --lr "${LR}" \
+  --max_batch "${MAX_BATCH}" \
+  --num_epochs "${NUM_EP}" \
+  --loss_fn "${LOSS_FN}" \
+  --eval_every "${EVAL_EVERY}" \
+  --patch_length "${PATCH_LENGTH}" \
+  --d_model "${D_MODEL}" \
+  --save_path "${SAVE_PATH}" \
+  --perform_test \
+  "$@"
